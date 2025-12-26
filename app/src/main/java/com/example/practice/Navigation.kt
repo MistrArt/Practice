@@ -2,6 +2,7 @@ package com.example.practice
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -29,6 +30,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.practice.data.local.FilterPreferences
+import com.example.practice.data.local.ProfilePreferences
 import com.example.practice.di.AppContainer
 
 sealed class Screen(val route: String) {
@@ -41,6 +43,8 @@ sealed class Screen(val route: String) {
 
     data object Favorites : Screen("favorites")
     data object FilterSettings : Screen("filter_settings")
+    data object Profile : Screen("profile")
+    data object EditProfile : Screen("edit_profile")
 }
 
 data class BottomNavItem(
@@ -59,6 +63,11 @@ val bottomNavItems = listOf(
         screen = Screen.Favorites,
         title = "Избранное",
         icon = Icons.Default.Favorite
+    ),
+    BottomNavItem(
+        screen = Screen.Profile,
+        title = "Профиль",
+        icon = Icons.Default.Person
     )
 )
 
@@ -68,6 +77,7 @@ fun PracticeApp() {
     val moviesViewModel: MoviesViewModel = viewModel()
     val context = LocalContext.current
     val filterPreferences = remember { FilterPreferences(context) }
+    val profilePreferences = remember { ProfilePreferences(context) }
     val favoritesViewModel: FavoritesViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -85,7 +95,8 @@ fun PracticeApp() {
             navController = innerNavHostController,
             moviesViewModel = moviesViewModel,
             filterPreferences = filterPreferences,
-            favoritesViewModel = favoritesViewModel
+            favoritesViewModel = favoritesViewModel,
+            profilePreferences = profilePreferences
         )
     }
 }
@@ -106,8 +117,10 @@ fun PracticeScaffold(
                     val isSelected = when (item.screen) {
                         is Screen.MoviesList -> currentRoute?.startsWith(Screen.MoviesList.route) == true
                         is Screen.Favorites -> currentRoute == item.screen.route
+                        is Screen.Profile -> currentRoute == item.screen.route || currentRoute == Screen.EditProfile.route
                         is Screen.MovieDetails -> false
                         is Screen.FilterSettings -> false
+                        is Screen.EditProfile -> false
                     }
 
                     NavigationBarItem(
@@ -117,8 +130,10 @@ fun PracticeScaffold(
                                 when (item.screen) {
                                     is Screen.MoviesList -> item.screen.route
                                     is Screen.Favorites -> item.screen.route
+                                    is Screen.Profile -> item.screen.route
                                     is Screen.MovieDetails -> item.screen.route
                                     is Screen.FilterSettings -> item.screen.route
+                                    is Screen.EditProfile -> item.screen.route
                                 }
                             ) {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -149,7 +164,8 @@ fun PracticeNavHost(
     navController: NavHostController,
     moviesViewModel: MoviesViewModel,
     filterPreferences: FilterPreferences,
-    favoritesViewModel: FavoritesViewModel
+    favoritesViewModel: FavoritesViewModel,
+    profilePreferences: ProfilePreferences
 ) {
     val uiState by moviesViewModel.uiState.collectAsState()
     val filterSettings by filterPreferences.filterSettings.collectAsState(
@@ -275,6 +291,24 @@ fun PracticeNavHost(
                             isFavorite = !isFavorite
                         }
                     }
+                }
+            )
+        }
+
+        composable(Screen.Profile.route) {
+            ProfileScreen(
+                profilePreferences = profilePreferences,
+                onEditClick = {
+                    navController.navigate(Screen.EditProfile.route)
+                }
+            )
+        }
+
+        composable(Screen.EditProfile.route) {
+            EditProfileScreen(
+                profilePreferences = profilePreferences,
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }
